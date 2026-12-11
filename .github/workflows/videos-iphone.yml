@@ -1,1 +1,75 @@
+name: Preparar videos del anuario para iPhone
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/videos-iphone.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/configure-pages@v5
+
+      - name: Instalar FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+
+      - name: Preparar los videos
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p originales sitio/media
+          nombres=(introduccion contexto opcional conclusion animacion-1 animacion-2)
+          segundos=0
+
+          for nombre in "${nombres[@]}"; do
+            curl -fL --retry 3 --output "originales/$nombre.mp4" \
+              "https://github.com/XavierQuina/anuario-videos/releases/download/v1/$nombre.mp4"
+            duracion=$(ffprobe -v error -show_entries format=duration \
+              -of csv=p=0 "originales/$nombre.mp4")
+            segundos=$((segundos + ${duracion%.*} + 1))
+          done
+
+          tasa=$((620000000 * 8 / segundos / 1000 - 96))
+          if (( tasa > 1800 )); then tasa=1800; fi
+          if (( tasa < 160 )); then
+            echo "La duración total supera el espacio previsto."
+            exit 1
+          fi
+
+          for nombre in "${nombres[@]}"; do
+            carpeta="sitio/media/$nombre"
+            mkdir -p "$carpeta"
+            ffmpeg -hide_banner -loglevel error -i "originales/$nombre.mp4" \
+              -map 0:v:0 -map '0:a:0?' \
+              -vf "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,fps=30" \
+              -c:v libx264 -pix_fmt yuv420p -profile:v main -level 3.1 -preset veryfast \
+              -b:v "${tasa}k" -maxrate "${tasa}k" -bufsize "$((2*tasa))k" \
+              -g 180 -keyint_min 180 -sc_threshold 0 \
+              -c:a aac -ac 2 -b:a 96k -ar 48000 \
+              -f hls -hls_time 6 -hls_list_size 0 -hls_playlist_type vod \
+              -hls_flags independent_segments \
+              -hls_segment_filename "$carpeta/clip-%04d.ts" "$carpeta/index.m3u8"
+            grep -q '#EXT-X-ENDLIST' "$carpeta/index.m3u8"
+          done
+
+          test "$(du -sb sitio | cut -f1)" -lt 950000000
+          echo '<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba del anuario</title><h1>Etiquetas que hieren</h1><video style="width:100%;max-width:700px" controls playsinline src="media/introduccion/index.m3u8"></video></html>' > sitio/index.html
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: sitio
+
+      - uses: actions/deploy-pages@v4
+      
