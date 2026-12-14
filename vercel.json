@@ -1,0 +1,54 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "builds": [
+    {
+      "src": "index.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "votos.js",
+      "use": "@vercel/node"
+    },
+    {
+      "src": "reflexiones.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/votos/?",
+      "dest": "/votos.js"
+    },
+    {
+      "src": "/api/reflexiones/?",
+      "dest": "/reflexiones.js"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html",
+      "headers": {
+        "Cache-Control": "no-store, max-age=0",
+        "X-Anuario": "TLS-06"
+      }
+    },
+    {
+      "src": "/tls-06",
+      "dest": "/index.html",
+      "headers": {
+        "Cache-Control": "no-store, max-age=0",
+        "X-Anuario": "TLS-06"
+      }
+    },
+    {
+      "src": "/index\\.html",
+      "headers": {
+        "Cache-Control": "no-store, max-age=0",
+        "X-Anuario": "TLS-06"
+      },
+      "continue": true
+    },
+    {
+      "handle": "filesystem"
+    }
+  ]
+}

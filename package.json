@@ -1,0 +1,12 @@
+{
+  "name": "anuario-tls-06",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "publicar": "npx --yes vercel@latest deploy --project eraunabroma --prod --force"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "version": "6.0.0"
+}
